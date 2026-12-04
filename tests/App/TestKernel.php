@@ -68,10 +68,8 @@ final class TestKernel extends Kernel
             'php_errors' => ['log' => true],
             'validation' => ['email_validation_mode' => 'html5'],
         ]);
-        if (Kernel::VERSION_ID >= 70300) {
-            // Not setting it is deprecated since Symfony 7.3: its default value changes in 8.0
-            $container->extension('framework', ['property_info' => ['with_constructor_extractor' => true]]);
-        }
+        // Not setting it is deprecated since Symfony 7.3: its default value changes in 8.0
+        $container->extension('framework', ['property_info' => ['with_constructor_extractor' => true]]);
 
         $services = $container->services();
         $services->set('app.soap_client', Client::class)
@@ -84,23 +82,21 @@ final class TestKernel extends Kernel
         $services->alias('test.client_registry', ClientRegistry::class)->public();
         $services->alias('test.transformer_registry', 'cleverage_process.registry.transformer')->public();
 
-        // Tasks referenced by code (task: <code>): process-bundle 5.4 or later
-        if (class_exists(TaskRegistry::class)) {
-            $container->extension('clever_age_process', [
-                'configurations' => [
-                    'test.soap' => [
-                        'tasks' => [
-                            'request' => [
-                                'task' => 'soap_request',
-                                'options' => ['client' => 'app_tagged', 'method' => 'Test'],
-                            ],
+        // Tasks referenced by code (task: <code>)
+        $container->extension('cleverage_process', [
+            'configurations' => [
+                'test.soap' => [
+                    'tasks' => [
+                        'request' => [
+                            'task' => 'soap_request',
+                            'options' => ['client' => 'app_tagged', 'method' => 'Test'],
                         ],
                     ],
                 ],
-            ]);
-            $services->alias('test.task_registry', TaskRegistry::class)->public();
-            $services->alias('test.process_configuration_registry', ProcessConfigurationRegistry::class)->public();
-        }
+            ],
+        ]);
+        $services->alias('test.task_registry', TaskRegistry::class)->public();
+        $services->alias('test.process_configuration_registry', ProcessConfigurationRegistry::class)->public();
     }
 
     private function getRunDir(): string
