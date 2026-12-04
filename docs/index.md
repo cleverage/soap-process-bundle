@@ -1,6 +1,8 @@
 ## Prerequisite
 
-CleverAge/ProcessBundle must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
+PHP 8.3 or later and Symfony 7.4 or 8.x are required.
+
+CleverAge/ProcessBundle 6 must be [installed](https://github.com/cleverage/process-bundle/blob/main/docs/01-quick_start.md#installation).
 The PHP [soap](https://www.php.net/manual/en/book.soap.php) extension is required.
 
 ## Installation
@@ -43,13 +45,13 @@ services:
 ```
 
 The task is registered as a service (non-shared) and is used in your processes by its code, `soap_request` (e.g.
-`task: soap_request`, requires `cleverage/process-bundle` 5.4 or later, see its
+`task: soap_request`, see the
 [task definition](https://github.com/cleverage/process-bundle/blob/main/docs/reference/02-task_definition.md)).
 Referencing it by its class name (`service: '@CleverAge\SoapProcessBundle\Task\RequestTask'`) is deprecated since
 `cleverage/process-bundle` 5.4.
 
-The transformer is tagged with its code, `soap_request` (the transformers and the tasks have separate codes): with
-`cleverage/process-bundle` 5.4 or later, it is loaded lazily, only when a process uses it.
+The transformer is tagged with its code, `soap_request` (the transformers and the tasks have separate codes): it is
+loaded lazily, only when a process uses it.
 
 The service id of the task and of the transformer is their class name. Fetching them directly from the service container
 is deprecated since 3.3 (they will be private in 4.0); their former ids, `cleverage_soap_process.task.request` and
