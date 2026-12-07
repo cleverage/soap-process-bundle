@@ -1,7 +1,0 @@
-services:
-    CleverAge\SoapProcessBundle\Transformer\RequestTransformer:
-        arguments:
-            - '@cleverage_soap_process.registry.client'
-        tags:
-            # The code is the one returned by RequestTransformer::getCode(): the transformer is loaded lazily
-            - { name: cleverage.transformer, code: soap_request }
