@@ -47,17 +47,15 @@ services:
 The task is registered as a service (non-shared) and is used in your processes by its code, `soap_request` (e.g.
 `task: soap_request`, see the
 [task definition](https://github.com/cleverage/process-bundle/blob/main/docs/reference/02-task_definition.md)).
-Referencing it by its class name (`service: '@CleverAge\SoapProcessBundle\Task\RequestTask'`) is deprecated since
-`cleverage/process-bundle` 5.4.
 
 The transformer is tagged with its code, `soap_request` (the transformers and the tasks have separate codes): it is
 loaded lazily, only when a process uses it.
 
-The service id of the task and of the transformer is their class name. Fetching them directly from the service container
-is deprecated since 3.3 (they will be private in 4.0); their former ids, `cleverage_soap_process.task.request` and
-`cleverage_soap_process.transformer.request`, are deprecated aliases since 3.3, removed in 4.0.
+The service id of the task and of the transformer is their class name. They are private services: they are only fetched
+by the task and transformer registries of `cleverage/process-bundle`, not directly from the service container.
 
-No option can be configured under `cleverage_soap_process`: a key there is ignored. Configuring one is deprecated since 3.3 (an `E_USER_DEPRECATED` error is triggered when the container is compiled), the keys will be rejected in 4.0.
+No option can be configured under `cleverage_soap_process`: a key there is rejected when the container is compiled
+(`Unrecognized option "foo" under "cleverage_soap_process"`).
 
 ## Reference
 

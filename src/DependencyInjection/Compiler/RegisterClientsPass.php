@@ -20,8 +20,8 @@ use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
- * Registers the `cleverage.soap.client` tagged services in the client registry: in a service locator indexed by the
- * `code` attribute of the tag (lazy), or, without `code` (deprecated), with an addClient() call (eager).
+ * Registers the `cleverage.soap.client` tagged services in the client registry, in a service locator indexed by the
+ * `code` attribute of the tag (lazy): a tagged service without `code` fails the container compilation.
  *
  * @internal
  */
@@ -47,10 +47,16 @@ class RegisterClientsPass implements CompilerPassInterface
                 }
                 $codes[] = $attributes['code'];
             }
+            if ($container->getDefinition($id)->isAbstract()) {
+                if ([] === $codes) {
+                    // A parent definition, never instantiated: its children are registered with their own tags
+                    continue;
+                }
+                throw new InvalidArgumentException(\sprintf('The "%s" SOAP client service is abstract, it cannot be registered with the code "%s": tag its child definitions instead.', $id, $codes[0]));
+            }
             if ([] === $codes) {
-                // Deprecated: instantiated with the registry, addClient() triggers the deprecation
-                $definition->addMethodCall('addClient', [new Reference($id), $id]);
-                continue;
+                $class = $container->getDefinition($id)->getClass() ?? $id;
+                throw new InvalidArgumentException(\sprintf('The "%s" SOAP client service (%s) is tagged "cleverage.soap.client" without a "code" attribute: add the #[AsSoapClient(code: \'...\')] attribute to its class or the "code" attribute to its tag ({ name: cleverage.soap.client, code: ... }), with the code returned by its getCode() method.', $id, $class));
             }
             foreach (array_unique($codes) as $code) {
                 if (isset($ids[$code])) {

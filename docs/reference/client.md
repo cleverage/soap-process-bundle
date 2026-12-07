@@ -10,7 +10,8 @@ Client reference
 
 * **Interface**: `CleverAge\SoapProcessBundle\Client\ClientInterface`
 * **Base class**: `CleverAge\SoapProcessBundle\Client\Client`
-* **Service tag**: `cleverage.soap.client`, with a `code` attribute (`- { name: cleverage.soap.client, code: my_api }`):
+* **Service tag**: `cleverage.soap.client`, with a required `code` attribute
+  (`- { name: cleverage.soap.client, code: my_api }`):
   every tagged service is registered in the `cleverage_soap_process.registry.client` registry
   (`CleverAge\SoapProcessBundle\Registry\ClientRegistry`, autowirable by its class name)
 * **Attribute**: `CleverAge\SoapProcessBundle\Attribute\AsSoapClient` (`#[AsSoapClient(code: 'my_api')]`, with
@@ -130,11 +131,9 @@ Notes
   does not use does not make it fail). The `code` must be the one returned by `getCode()` (an
   `UnexpectedValueException` is thrown otherwise when it is fetched). Two clients with the same code, or an empty
   code, fail the container compilation.
-* **Deprecated**: a service tagged without `code` is still registered, with `ClientRegistry::addClient()`, instantiated
-  with the registry (deprecated since 3.3, the `code` will be required in 4.0). Two clients with the same code then
-  throw an `UnexpectedValueException` giving the ids of both services
-  (`Client <code> is already defined by service "<id>", cannot register service "<id>"`) when the registry is
-  instantiated, i.e. when the first SOAP task or transformer service is built.
+* A service tagged `cleverage.soap.client` without `code` fails the container compilation: add the
+  `#[AsSoapClient(code: '...')]` attribute to its class or the `code` attribute to its tag. An abstract definition
+  tagged without `code` is skipped (tag its child definitions instead), with a `code` it fails the compilation.
 * Using a code that is not registered throws a `CleverAge\SoapProcessBundle\Exception\MissingClientException`
   (`No Soap client with code : <code>`).
 * The `SoapClient` is created lazily, on the first call, and then reused: the WSDL is only loaded once per client.
