@@ -16,7 +16,7 @@ XX;Unknown code
 ```
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.soap_enrich_countries:
             description: 'Add the capital city and currency of each country'
