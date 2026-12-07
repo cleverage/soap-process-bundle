@@ -1,9 +1,0 @@
-services:
-    CleverAge\SoapProcessBundle\Task\RequestTask:
-        shared: false
-        arguments:
-            - '@logger'
-            - '@cleverage_soap_process.registry.client'
-        tags:
-            - { name: cleverage.task, code: soap_request }
-            - { name: monolog.logger, channel: cleverage_process_task }

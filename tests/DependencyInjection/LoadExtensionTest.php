@@ -14,8 +14,7 @@ declare(strict_types=1);
 namespace CleverAge\SoapProcessBundle\Tests\DependencyInjection;
 
 use CleverAge\SoapProcessBundle\Attribute\AsSoapClient;
-use CleverAge\SoapProcessBundle\DependencyInjection\CleverAgeSoapProcessExtension;
-use CleverAge\SoapProcessBundle\DependencyInjection\Configuration;
+use CleverAge\SoapProcessBundle\CleverAgeSoapProcessBundle;
 use CleverAge\SoapProcessBundle\Registry\ClientRegistry;
 use CleverAge\SoapProcessBundle\Task\RequestTask;
 use CleverAge\SoapProcessBundle\Tests\Fixtures\AttributedClient;
@@ -23,52 +22,43 @@ use CleverAge\SoapProcessBundle\Transformer\RequestTransformer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface as PsrContainerInterface;
+use Symfony\Component\Config\Definition\ArrayNode;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\Compiler\AttributeAutoconfigurationPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveInstanceofConditionalsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\ServiceLocator;
-use Symfony\Component\Yaml\Yaml;
 
-#[CoversClass(CleverAgeSoapProcessExtension::class)]
-#[CoversClass(Configuration::class)]
+#[CoversClass(CleverAgeSoapProcessBundle::class)]
 #[UsesClass(RequestTransformer::class)]
 #[CoversClass(AsSoapClient::class)]
 #[UsesClass(ClientRegistry::class)]
-class CleverAgeSoapProcessExtensionTest extends TestCase
+class LoadExtensionTest extends TestCase
 {
     public function testEveryServiceDefinitionFileIsLoaded(): void
     {
         $container = new ContainerBuilder();
-        (new CleverAgeSoapProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
-        $files = glob(\dirname(__DIR__, 2).'/config/services/*.yaml');
+        $files = glob(\dirname(__DIR__, 2).'/config/services/*.php');
         self::assertIsArray($files);
         self::assertNotEmpty($files);
         foreach ($files as $file) {
-            $config = Yaml::parseFile($file, Yaml::PARSE_CUSTOM_TAGS);
-            self::assertIsArray($config);
-            if (!isset($config['services'])) {
-                continue;
-            }
-            self::assertIsArray($config['services']);
-            foreach (array_keys($config['services']) as $id) {
-                if ('_defaults' === $id) {
-                    continue;
-                }
-                if (str_ends_with((string) $id, '\\')) {
-                    // Resource: at least one service registered under the namespace prefix
-                    $registered = array_filter(
-                        array_keys($container->getDefinitions()),
-                        static fn (string $definitionId): bool => str_starts_with($definitionId, (string) $id)
-                    );
-                    self::assertNotEmpty($registered, \sprintf('No service registered for the "%s" resource of %s', $id, basename($file)));
-                    continue;
-                }
-                self::assertTrue($container->has((string) $id), \sprintf('Service "%s" of %s is not registered', $id, basename($file)));
+            // The services of the file alone
+            $fileContainer = new ContainerBuilder();
+            (new PhpFileLoader($fileContainer, new FileLocator(\dirname($file))))->load(basename($file));
+            $ids = [...array_keys($fileContainer->getDefinitions()), ...array_keys($fileContainer->getAliases())];
+            $ids = array_diff($ids, ['service_container', ContainerInterface::class, PsrContainerInterface::class]);
+            self::assertNotEmpty($ids, basename($file));
+            foreach ($ids as $id) {
+                self::assertTrue($container->has($id), \sprintf('Service "%s" of %s is not registered', $id, basename($file)));
             }
         }
     }
@@ -76,7 +66,7 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
     public function testServices(): void
     {
         $container = new ContainerBuilder();
-        (new CleverAgeSoapProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         self::assertSame(ClientRegistry::class, $container->getDefinition('cleverage_soap_process.registry.client')->getClass());
         // Autowirable by its class name
@@ -86,7 +76,7 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
     public function testAsSoapClientAttributeRegistersTheCode(): void
     {
         $container = new ContainerBuilder();
-        (new CleverAgeSoapProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
         $container->setDefinition('app.attributed', (new Definition(AttributedClient::class))->setAutoconfigured(true));
 
         (new AttributeAutoconfigurationPass())->process($container);
@@ -99,7 +89,7 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
     public function testTaskIsRegistered(): void
     {
         $container = new ContainerBuilder();
-        (new CleverAgeSoapProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         // The class name is the service id
         $task = $container->getDefinition(RequestTask::class);
@@ -125,7 +115,7 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
     public function testTransformerIsRegistered(): void
     {
         $container = new ContainerBuilder();
-        (new CleverAgeSoapProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         // The class name is the service id
         $transformer = $container->getDefinition(RequestTransformer::class);
@@ -147,7 +137,7 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
     public function testFormerIdsAreRemoved(): void
     {
         $container = new ContainerBuilder();
-        (new CleverAgeSoapProcessExtension())->load([], $container);
+        ExtensionLoader::load([], $container);
 
         // The former ids of the task and the transformer, removed in 4.0
         self::assertSame([], array_values(array_filter(
@@ -163,24 +153,27 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Unrecognized option "foo" under "cleverage_soap_process"');
 
-        (new CleverAgeSoapProcessExtension())->load([[], ['foo' => true]], new ContainerBuilder());
+        ExtensionLoader::load([[], ['foo' => true]], new ContainerBuilder());
     }
 
     public function testEmptyConfigurationIsAccepted(): void
     {
         $container = new ContainerBuilder();
-        (new CleverAgeSoapProcessExtension())->load([[], []], $container);
+        ExtensionLoader::load([[], []], $container);
 
         self::assertTrue($container->hasDefinition(RequestTask::class));
     }
 
     public function testConfigurationHasNoOption(): void
     {
-        $configuration = (new CleverAgeSoapProcessExtension())->getConfiguration([], new ContainerBuilder());
+        $configuration = ExtensionLoader::getConfiguration();
 
-        self::assertInstanceOf(Configuration::class, $configuration);
+        $tree = $configuration->getConfigTreeBuilder()->buildTree();
+        self::assertInstanceOf(ArrayNode::class, $tree);
+        // No option, with or without a default value
+        self::assertSame([], $tree->getChildren());
         self::assertSame('cleverage_soap_process', $configuration->getConfigTreeBuilder()->buildTree()->getName());
         // The alias is the root of the configuration
-        self::assertSame('cleverage_soap_process', (new CleverAgeSoapProcessExtension())->getAlias());
+        self::assertSame('cleverage_soap_process', (new CleverAgeSoapProcessBundle())->getContainerExtension()->getAlias());
     }
 }
