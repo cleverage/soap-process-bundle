@@ -23,12 +23,14 @@ use CleverAge\SoapProcessBundle\Transformer\RequestTransformer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Compiler\AttributeAutoconfigurationPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveChildDefinitionsPass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveInstanceofConditionalsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\Yaml\Yaml;
 
 #[CoversClass(CleverAgeSoapProcessExtension::class)]
@@ -105,9 +107,9 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
         self::assertFalse($task->isShared());
         // Referenced by its code in the process configurations (task: soap_request)
         self::assertSame([['code' => 'soap_request']], $task->getTag('cleverage.task'));
-        // Public for the direct access from the service container, deprecated
-        self::assertTrue($task->isPublic());
-        self::assertSame([['package' => 'cleverage/soap-process-bundle', 'version' => '3.3']], $task->getTag('container.private'));
+        // Private: fetched through the task registry only
+        self::assertFalse($task->isPublic());
+        self::assertFalse($task->hasTag('container.private'));
         // Logged in the process tasks channel: the "channel" of the "monolog.logger" tag only applies to a reference to
         // the "logger" service
         self::assertSame([['channel' => 'cleverage_process_task']], $task->getTag('monolog.logger'));
@@ -118,14 +120,6 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
             }
         }
         self::assertSame(['logger', 'cleverage_soap_process.registry.client'], $references);
-
-        // Former id, deprecated
-        $this->assertDeprecatedAlias(
-            $container,
-            'cleverage_soap_process.task.request',
-            RequestTask::class,
-            'The "cleverage_soap_process.task.request" service alias is deprecated, use the "soap_request" task code or the class name of the task instead. It will be removed in 4.0.',
-        );
     }
 
     public function testTransformerIsRegistered(): void
@@ -136,10 +130,10 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
         // The class name is the service id
         $transformer = $container->getDefinition(RequestTransformer::class);
         // Loaded lazily by its code, which must be the one returned by getCode()
-        $code = (new RequestTransformer(new ClientRegistry()))->getCode();
+        $code = (new RequestTransformer(new ClientRegistry(new ServiceLocator([]))))->getCode();
         self::assertSame('soap_request', $code);
         self::assertSame([['code' => $code]], $transformer->getTag('cleverage.transformer'));
-        // Private, as in 3.2: it was never fetched directly from the service container
+        // Private: fetched through the transformer registry only
         self::assertFalse($transformer->isPublic());
         self::assertFalse($transformer->hasTag('container.private'));
         // No logger
@@ -148,44 +142,36 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
         self::assertCount(1, $arguments);
         self::assertInstanceOf(Reference::class, $arguments[0]);
         self::assertSame('cleverage_soap_process.registry.client', (string) $arguments[0]);
-
-        // Former id, deprecated
-        $this->assertDeprecatedAlias(
-            $container,
-            'cleverage_soap_process.transformer.request',
-            RequestTransformer::class,
-            'The "cleverage_soap_process.transformer.request" service alias is deprecated, use the "soap_request" transformer code or the class name of the transformer instead. It will be removed in 4.0.',
-        );
     }
 
-    private function assertDeprecatedAlias(ContainerBuilder $container, string $id, string $target, string $message): void
+    public function testFormerIdsAreRemoved(): void
     {
-        $alias = $container->getAlias($id);
-        self::assertSame($target, (string) $alias);
-        self::assertFalse($alias->isPublic());
-        self::assertTrue($alias->isDeprecated());
-        self::assertSame(
-            ['package' => 'cleverage/soap-process-bundle', 'version' => '3.3', 'message' => $message],
-            $alias->getDeprecation($id)
-        );
+        $container = new ContainerBuilder();
+        (new CleverAgeSoapProcessExtension())->load([], $container);
+
+        // The former ids of the task and the transformer, removed in 4.0
+        self::assertSame([], array_values(array_filter(
+            array_keys($container->getAliases()),
+            static fn (string $id): bool => str_starts_with($id, 'cleverage_soap_process.')
+        )));
+        self::assertFalse($container->has('cleverage_soap_process.task.request'));
+        self::assertFalse($container->has('cleverage_soap_process.transformer.request'));
     }
 
-    public function testConfigurationKeysAreDeprecated(): void
+    public function testConfigurationKeysAreRejected(): void
     {
-        $deprecations = $this->collectDeprecations(static function (): void {
-            (new CleverAgeSoapProcessExtension())->load([[], ['foo' => true], ['bar' => 1, 'foo' => false]], new ContainerBuilder());
-        });
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Unrecognized option "foo" under "cleverage_soap_process"');
 
-        self::assertSame(['Since cleverage/soap-process-bundle 3.3: Configuring "cleverage_soap_process" is deprecated, the bundle has no configuration: the keys "foo", "bar" are ignored. They will be rejected in 4.0.'], $deprecations);
+        (new CleverAgeSoapProcessExtension())->load([[], ['foo' => true]], new ContainerBuilder());
     }
 
-    public function testNoDeprecationWithoutConfigurationKey(): void
+    public function testEmptyConfigurationIsAccepted(): void
     {
-        $deprecations = $this->collectDeprecations(static function (): void {
-            (new CleverAgeSoapProcessExtension())->load([[], []], new ContainerBuilder());
-        });
+        $container = new ContainerBuilder();
+        (new CleverAgeSoapProcessExtension())->load([[], []], $container);
 
-        self::assertSame([], $deprecations);
+        self::assertTrue($container->hasDefinition(RequestTask::class));
     }
 
     public function testConfigurationHasNoOption(): void
@@ -194,27 +180,7 @@ class CleverAgeSoapProcessExtensionTest extends TestCase
 
         self::assertInstanceOf(Configuration::class, $configuration);
         self::assertSame('cleverage_soap_process', $configuration->getConfigTreeBuilder()->buildTree()->getName());
-    }
-
-    /**
-     * @param callable(): void $callback
-     *
-     * @return list<string>
-     */
-    private function collectDeprecations(callable $callback): array
-    {
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
-
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            $callback();
-        } finally {
-            restore_error_handler();
-        }
-
-        return $deprecations;
+        // The alias is the root of the configuration
+        self::assertSame('cleverage_soap_process', (new CleverAgeSoapProcessExtension())->getAlias());
     }
 }
