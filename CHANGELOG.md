@@ -1,6 +1,9 @@
 Latest
 ------
 
+v4.0
+------
+
 ### BC breaks
 * [#72](https://github.com/cleverage/soap-process-bundle/issues/72) Remove the code deprecated in 3.x: the task and the transformer are private services and their `cleverage_soap_process.task.request` and `cleverage_soap_process.transformer.request` aliases are removed, a key under `cleverage_soap_process` is rejected, a client service tagged without `code` fails the container compilation, `ClientRegistry::addClient()` is removed and the service locator is a required argument of its constructor, and `RequestTask`, `RequestTransformer`, `ClientRegistry` and `CleverAgeSoapProcessBundle` are `final` (see `UPGRADE.md`). Update documentation and tests.
 * [#89](https://github.com/cleverage/soap-process-bundle/issues/89) Drop the support of PHP 8.2 and Symfony 6.4: PHP 8.3 or later, Symfony 7.4 or 8.x and `cleverage/process-bundle` 6 are required, `symfony/polyfill-php83` is no longer required (see `UPGRADE.md`). Update documentation.
