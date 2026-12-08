@@ -20,7 +20,6 @@ use CleverAge\SoapProcessBundle\Task\RequestTask;
 use CleverAge\SoapProcessBundle\Tests\Fixtures\AttributedClient;
 use CleverAge\SoapProcessBundle\Transformer\RequestTransformer;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface as PsrContainerInterface;
 use Symfony\Component\Config\Definition\ArrayNode;
@@ -34,12 +33,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Loader\PhpFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
-use Symfony\Component\DependencyInjection\ServiceLocator;
 
 #[CoversClass(CleverAgeSoapProcessBundle::class)]
-#[UsesClass(RequestTransformer::class)]
 #[CoversClass(AsSoapClient::class)]
-#[UsesClass(ClientRegistry::class)]
 class LoadExtensionTest extends TestCase
 {
     public function testEveryServiceDefinitionFileIsLoaded(): void
@@ -119,10 +115,8 @@ class LoadExtensionTest extends TestCase
 
         // The class name is the service id
         $transformer = $container->getDefinition(RequestTransformer::class);
-        // Loaded lazily by its code, which must be the one returned by getCode()
-        $code = (new RequestTransformer(new ClientRegistry(new ServiceLocator([]))))->getCode();
-        self::assertSame('soap_request', $code);
-        self::assertSame([['code' => $code]], $transformer->getTag('cleverage.transformer'));
+        // Loaded lazily by the code of its tag, referenced in the process configurations
+        self::assertSame([['code' => 'soap_request']], $transformer->getTag('cleverage.transformer'));
         // Private: fetched through the transformer registry only
         self::assertFalse($transformer->isPublic());
         self::assertFalse($transformer->hasTag('container.private'));

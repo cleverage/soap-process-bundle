@@ -9,6 +9,9 @@ PHP 8.2 and Symfony 6.4 are no longer supported: upgrade to PHP 8.3 or later, to
 `cleverage/process-bundle` 6 (see its `UPGRADE.md`) before installing v4.0 (Composer keeps the bundle on v3
 otherwise).
 
+`RequestTransformer::getCode()` is removed, without prior deprecation (`TransformerInterface::getCode()` is removed by
+`cleverage/process-bundle` 6): remove the calls to it, the code of the transformer is `soap_request`.
+
 ### Removal of the code deprecated in 3.x
 
 The deprecations of 3.x are removed: fix the `Since cleverage/soap-process-bundle 3.x` notices of your logs before
