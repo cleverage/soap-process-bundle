@@ -1,6 +1,62 @@
 Upgrade Guide
 =============
 
+## v4.0
+
+### PHP, Symfony and ProcessBundle versions
+
+PHP 8.2 and Symfony 6.4 are no longer supported: upgrade to PHP 8.3 or later, to Symfony 7.4 or 8.x and to
+`cleverage/process-bundle` 6 (see its `UPGRADE.md`) before installing v4.0 (Composer keeps the bundle on v3
+otherwise).
+
+`RequestTransformer::getCode()` is removed, without prior deprecation (`TransformerInterface::getCode()` is removed by
+`cleverage/process-bundle` 6): remove the calls to it, the code of the transformer is `soap_request`.
+
+### Removal of the code deprecated in 3.x
+
+The deprecations of 3.x are removed: fix the `Since cleverage/soap-process-bundle 3.x` notices of your logs before
+upgrading.
+
+#### Configuration key
+
+A key under `cleverage_soap_process` is rejected (it was ignored with a deprecation since 3.3): `cache:clear` fails
+with `Unrecognized option "foo" under "cleverage_soap_process"`. The bundle has no configuration: remove the key
+(`cleverage_soap_process: ~` is still accepted).
+
+#### Tasks, transformer and service container
+
+The task and the transformer are private services and their former ids are removed (deprecated aliases since 3.3):
+
+| Removed service id                           | Class                | Code           |
+|----------------------------------------------|----------------------|----------------|
+| `cleverage_soap_process.task.request`        | `RequestTask`        | `soap_request` |
+| `cleverage_soap_process.transformer.request` | `RequestTransformer` | `soap_request` |
+
+Reference them by their code in the processes (`task: soap_request`, the `soap_request` transformer).
+`$container->get(RequestTask::class)` fails: use dependency injection, or in a functional test the test container
+(`static::getContainer()->get()`). The `cleverage_soap_process.registry.client` service and its
+`CleverAge\SoapProcessBundle\Registry\ClientRegistry` alias are kept.
+
+#### Client registry
+
+The `code` of the clients is required (registering a client without code is deprecated since 3.3):
+
+- a service tagged `cleverage.soap.client` without a `code` attribute fails the container compilation with
+  `The "<id>" SOAP client service (<class>) is tagged "cleverage.soap.client" without a "code" attribute`: declare its
+  code (the one returned by `getCode()`) with the `#[AsSoapClient(code: 'my_client')]` attribute or the `code`
+  attribute of its tag (`{ name: cleverage.soap.client, code: my_client }`). An abstract definition tagged without
+  `code` is skipped, with a `code` it fails the compilation: tag its child definitions instead;
+- `ClientRegistry::addClient()` is removed (deprecated since 3.3): tag the client services instead;
+- the service locator is a required argument of the `ClientRegistry` constructor. In your tests, build the registry
+  with a locator: `new ClientRegistry(new ServiceLocator(['my_client' => static fn () => new MyClient(...)]))`.
+
+#### Final classes
+
+`RequestTask`, `RequestTransformer`, `ClientRegistry` and `CleverAgeSoapProcessBundle` are `final` (`@final since
+3.3`): a class extending one of them fails with `Class ... cannot extend final class ...`, and PHPUnit can no longer
+create a mock or a stub of them. Write your own task (extending `AbstractConfigurableTask`) or transformer instead, and
+build the real classes in your tests. `Client` and the exceptions stay open.
+
 ## v3.5
 
 ### Log levels of the client

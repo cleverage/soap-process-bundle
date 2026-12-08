@@ -1,6 +1,20 @@
 Latest
 ------
 
+v4.0
+------
+
+### BC breaks
+* [#72](https://github.com/cleverage/soap-process-bundle/issues/72) Remove the code deprecated in 3.x: the task and the transformer are private services and their `cleverage_soap_process.task.request` and `cleverage_soap_process.transformer.request` aliases are removed, a key under `cleverage_soap_process` is rejected, a client service tagged without `code` fails the container compilation, `ClientRegistry::addClient()` is removed and the service locator is a required argument of its constructor, and `RequestTask`, `RequestTransformer`, `ClientRegistry` and `CleverAgeSoapProcessBundle` are `final` (see `UPGRADE.md`). Update documentation and tests.
+* [#89](https://github.com/cleverage/soap-process-bundle/issues/89) Drop the support of PHP 8.2 and Symfony 6.4: PHP 8.3 or later, Symfony 7.4 or 8.x and `cleverage/process-bundle` 6 are required, `symfony/polyfill-php83` is no longer required (see `UPGRADE.md`). Update documentation.
+* [#91](https://github.com/cleverage/soap-process-bundle/issues/91) `RequestTransformer::getCode()` is removed: `cleverage/process-bundle` 6 removed `TransformerInterface::getCode()` (cleverage/process-bundle#280), the code of the transformer is only given by the `code` attribute of its `cleverage.transformer` tag, `soap_request` (see `UPGRADE.md`). Update documentation and tests.
+
+### Changes
+* [#89](https://github.com/cleverage/soap-process-bundle/issues/89) Tests on PHPUnit 12.5 and 13 (PHPUnit 10 and 11 dropped), with the lowest dependencies on PHP 8.3 and 8.5.
+* [#93](https://github.com/cleverage/soap-process-bundle/issues/93) Support PHP 8.6: tests on PHP 8.6 (lowest dependencies, highest with Symfony 7.4 and 8.x), PHPStan and Rector on PHP 8.6, `symfony/polyfill-php86` is required so that the PHP 8.6 functions can be used on PHP 8.3 to 8.5, `symfony/dependency-injection` 7.4.17 or 8.1.5 is required (the former versions call `spl_object_hash()`, deprecated by PHP 8.6).
+* [#90](https://github.com/cleverage/soap-process-bundle/issues/90) Documentation: the root of the configuration of `cleverage/process-bundle` 6 is `cleverage_process` (cleverage/process-bundle#111), in the documentation and the bug report template.
+* [#92](https://github.com/cleverage/soap-process-bundle/issues/92) `CleverAgeSoapProcessBundle` extends `AbstractBundle`: the configuration tree (`configure()`, empty) and the loading of the services (`loadExtension()`) move from the internal `Configuration` and `CleverAgeSoapProcessExtension` classes, removed, to the bundle, and the service definitions are written in PHP (`config/services/*.php`, analysed by PHPStan, Rector and PHP-CS-Fixer) instead of YAML (cleverage/process-bundle#277). Same configuration root (`cleverage_soap_process`), same service ids and definitions. Update tests.
+
 v3.5
 ------
 

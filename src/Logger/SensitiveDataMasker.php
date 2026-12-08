@@ -21,12 +21,12 @@ namespace CleverAge\SoapProcessBundle\Logger;
  */
 final class SensitiveDataMasker
 {
-    public const MASK = '***';
+    public const string MASK = '***';
 
     /**
      * Names of the HTTP headers and XML elements whose value is masked.
      */
-    private const SENSITIVE_NAME_PATTERN = 'authorization|cookie|password|passwd|secret|token|api[-_.]?key|signature|credential|session';
+    private const string SENSITIVE_NAME_PATTERN = 'authorization|cookie|password|passwd|secret|token|api[-_.]?key|signature|credential|session';
 
     /**
      * @param array<string, ?string> $trace LastRequest, LastRequestHeaders, LastResponse and LastResponseHeaders

@@ -6,7 +6,7 @@ It uses the public [CountryInfoService](http://webservices.oorsprong.org/websamp
 through the `country_info` client declared in the [client reference](../reference/client.md#examples).
 
 ```yaml
-clever_age_process:
+cleverage_process:
     configurations:
         app.soap_export_european_countries:
             description: 'Export the European countries from the CountryInfoService'

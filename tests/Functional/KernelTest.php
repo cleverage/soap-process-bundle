@@ -32,22 +32,6 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 #[CoversNothing]
 class KernelTest extends KernelTestCase
 {
-    private mixed $exceptionHandler;
-
-    protected function setUp(): void
-    {
-        $this->exceptionHandler = $this->getExceptionHandler();
-    }
-
-    protected function tearDown(): void
-    {
-        parent::tearDown();
-        // The ErrorHandler registered when the kernel boots is not removed by the first Symfony 6.4 versions
-        if ($this->getExceptionHandler() !== $this->exceptionHandler) {
-            restore_exception_handler();
-        }
-    }
-
     public function testClientsAreResolvedByCode(): void
     {
         $registry = self::getContainer()->get('test.client_registry');
@@ -74,14 +58,6 @@ class KernelTest extends KernelTestCase
 
         $taskConfiguration = $processConfigurationRegistry->getProcessConfiguration('test.soap')->getTaskConfiguration('request');
         self::assertInstanceOf(RequestTask::class, $taskRegistry->getTask($taskConfiguration));
-    }
-
-    private function getExceptionHandler(): mixed
-    {
-        $handler = set_exception_handler(null);
-        restore_exception_handler();
-
-        return $handler;
     }
 
     protected static function getKernelClass(): string

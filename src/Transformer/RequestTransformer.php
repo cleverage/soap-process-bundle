@@ -27,10 +27,8 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
  *       'soap_call_options': array<mixed>|null,
  *       'soap_call_headers': array<\SoapHeader>|null,
  *  }
- *
- * @final since 3.3
  */
-class RequestTransformer implements ConfigurableTransformerInterface
+final class RequestTransformer implements ConfigurableTransformerInterface
 {
     use SoapCallOptionsTrait;
 
@@ -59,14 +57,6 @@ class RequestTransformer implements ConfigurableTransformerInterface
         } catch (\SoapFault $e) {
             throw new RuntimeException(\sprintf("Soap call '%s' on client '%s' failed", $options['method'], $options['client']), 0, $e);
         }
-    }
-
-    /**
-     * Returns the unique code to identify the transformer.
-     */
-    public function getCode(): string
-    {
-        return 'soap_request';
     }
 
     public function configureOptions(OptionsResolver $resolver): void

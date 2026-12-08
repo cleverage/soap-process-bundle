@@ -44,27 +44,36 @@ class RegisterClientsPassTest extends TestCase
         self::assertSame('other', $registry->getClient('other')->getCode());
     }
 
-    public function testClientsWithoutCodeAreAddedToTheRegistry(): void
+    public function testClientWithoutCodeFailsTheCompilation(): void
     {
-        $container = $this->createContainer(['app.client' => 'client', 'app.other' => 'other']);
+        $container = $this->createContainer(['app.client' => 'client']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The "app.client" SOAP client service ('.Client::class.') is tagged "cleverage.soap.client" without a "code" attribute: add the #[AsSoapClient(code: \'...\')] attribute to its class or the "code" attribute to its tag ({ name: cleverage.soap.client, code: ... }), with the code returned by its getCode() method.');
+        $container->compile(true);
+    }
+
+    public function testAbstractClientWithoutCodeIsSkipped(): void
+    {
+        $container = $this->createContainer(['app.client' => 'client'], withCode: true);
+        $container->setDefinition('app.abstract_client', (new Definition(Client::class))->setAbstract(true))
+            ->addTag('cleverage.soap.client');
         $container->compile(true);
 
-        $deprecations = [];
-        set_error_handler(static function (int $errno, string $errstr) use (&$deprecations): bool {
-            $deprecations[] = $errstr;
+        /** @var ClientRegistry $registry */
+        $registry = $container->get('cleverage_soap_process.registry.client');
+        self::assertSame(['client'], array_keys($registry->getClients()));
+    }
 
-            return true;
-        }, \E_USER_DEPRECATED);
-        try {
-            /** @var ClientRegistry $registry */
-            $registry = $container->get('cleverage_soap_process.registry.client');
-        } finally {
-            restore_error_handler();
-        }
+    public function testAbstractClientWithACodeFailsTheCompilation(): void
+    {
+        $container = $this->createContainer([]);
+        $container->setDefinition('app.abstract_client', (new Definition(Client::class))->setAbstract(true))
+            ->addTag('cleverage.soap.client', ['code' => 'client']);
 
-        self::assertCount(2, $deprecations);
-        self::assertSame('client', $registry->getClient('client')->getCode());
-        self::assertSame('other', $registry->getClient('other')->getCode());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The "app.abstract_client" SOAP client service is abstract, it cannot be registered with the code "client": tag its child definitions instead.');
+        $container->compile(true);
     }
 
     public function testDuplicateCodeFailsTheCompilation(): void
