@@ -59,14 +59,6 @@ final class RequestTransformer implements ConfigurableTransformerInterface
         }
     }
 
-    /**
-     * Returns the unique code to identify the transformer.
-     */
-    public function getCode(): string
-    {
-        return 'soap_request';
-    }
-
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setRequired(

@@ -49,11 +49,6 @@ class RequestTransformerTest extends TestCase
         $this->transformer = new RequestTransformer($registry);
     }
 
-    public function testCode(): void
-    {
-        self::assertSame('soap_request', $this->transformer->getCode());
-    }
-
     public function testTransform(): void
     {
         self::assertSame('It', $this->transformer->transform(['id' => 1], ['client' => 'test', 'method' => 'GetBook']));

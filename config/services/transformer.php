@@ -22,6 +22,6 @@ return static function (ContainerConfigurator $container): void {
         ->args([
             service('cleverage_soap_process.registry.client'),
         ])
-        // The code is the one returned by RequestTransformer::getCode(): the transformer is loaded lazily
+        // Loaded lazily by the code of its tag
         ->tag('cleverage.transformer', ['code' => 'soap_request']);
 };
